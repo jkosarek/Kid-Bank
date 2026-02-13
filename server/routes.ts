@@ -15,79 +15,89 @@ async function seedIfEmpty() {
   const existing = await storage.getAccounts();
   if (existing.length > 0) return;
 
-  // Create two users: Parent + Kid
+  // Create users
   const parent = await storage.createUser({ displayName: "Parent" });
-  const kid = await storage.createUser({ displayName: "Kid" });
+  const lucyUser = await storage.createUser({ displayName: "Lucy" });
+  const oliviaUser = await storage.createUser({ displayName: "Olivia" });
 
-  const kidAccount = await storage.createAccount({
-    name: "Kid Account",
-    ownerUserId: kid.id,
+  const lucyAccount = await storage.createAccount({
+    name: "Lucy's Bank",
+    ownerUserId: lucyUser.id,
   });
 
-  const parentAccount = await storage.createAccount({
-    name: "Parent Account",
-    ownerUserId: parent.id,
+  const oliviaAccount = await storage.createAccount({
+    name: "Olivia's Bank",
+    ownerUserId: oliviaUser.id,
   });
 
   const defaultBuckets = [
-    { category: "spend", name: "Everyday" },
-    { category: "save", name: "Big Goal" },
-    { category: "give", name: "Charity" },
+    { category: "spend", name: "Spend" },
+    { category: "save", name: "Save" },
+    { category: "give", name: "Give" },
   ] as const;
 
-  let sort = 0;
-  for (const b of defaultBuckets) {
-    await storage.createBucket({
-      accountId: kidAccount.id,
-      category: b.category,
-      name: b.name,
-      sortOrder: sort++,
-    });
+  const accounts = [lucyAccount, oliviaAccount];
+  for (const acc of accounts) {
+    let sort = 0;
+    for (const b of defaultBuckets) {
+      await storage.createBucket({
+        accountId: acc.id,
+        category: b.category,
+        name: b.name,
+        sortOrder: sort++,
+      });
+    }
   }
 
-  sort = 0;
-  for (const b of defaultBuckets) {
-    await storage.createBucket({
-      accountId: parentAccount.id,
-      category: b.category,
-      name: b.name,
-      sortOrder: sort++,
-    });
+  // Helper to get bucket IDs
+  const getBuckets = async (accId: number) => {
+    const bs = await storage.getBucketsForAccount(accId);
+    return {
+      spend: bs.find(b => b.category === "spend")?.id ?? null,
+      save: bs.find(b => b.category === "save")?.id ?? null,
+      give: bs.find(b => b.category === "give")?.id ?? null,
+    };
+  };
+
+  const lucyB = await getBuckets(lucyAccount.id);
+  const oliviaB = await getBuckets(oliviaAccount.id);
+
+  // --- OLIVIA TRANSACTIONS ---
+  const oliviaData = [
+    { memo: "Cat Money", spend: 5000 },
+    { memo: "Family Money", spend: 5000 },
+    { memo: "Disney Necklace", spend: -3000 },
+    { memo: "Disney Earings", spend: -2000 },
+    { memo: "Allowance 12/5", spend: 500, save: 300, give: 100 },
+    { memo: "Allowance 12/12", spend: 500, save: 300, give: 100 },
+    { memo: "Allowance 12/21", spend: 500, save: 300, give: 100 },
+    { memo: "Gift from Cindy & Papa", spend: 5000 },
+    { memo: "Buy Wicked Costume", spend: -1500 },
+    { memo: "Allowance 12-28", spend: 500, save: 300, give: 100 },
+    { memo: "allowance 1/7", spend: 500, save: 300, give: 100 },
+    { memo: "fish", spend: -2300 },
+    { memo: "Allowance 1/11", spend: 300, save: 500, give: 100 },
+    { memo: "allowance", spend: 300, save: 500, give: 100 },
+    { memo: "wings of fire", spend: -600 },
+    { memo: "allowance", spend: 300, save: 500, give: 100 },
+    { memo: "allowance 1/31", spend: 300, save: 500, give: 100 },
+    { memo: "interest January", save: 400, give: 100 },
+    { memo: "found money", spend: 500 },
+  ];
+
+  for (const t of oliviaData) {
+    if (t.spend) await storage.createTransaction({ accountId: oliviaAccount.id, bucketId: oliviaB.spend, amountCents: t.spend, memo: t.memo });
+    if (t.save) await storage.createTransaction({ accountId: oliviaAccount.id, bucketId: oliviaB.save, amountCents: t.save, memo: t.memo });
+    if (t.give) await storage.createTransaction({ accountId: oliviaAccount.id, bucketId: oliviaB.give, amountCents: t.give, memo: t.memo });
   }
 
-  // Add some starter transactions for kid account
-  const kidBuckets = await storage.getBucketsForAccount(kidAccount.id);
-  const spend = kidBuckets.find((x) => x.category === "spend")?.id ?? null;
-  const save = kidBuckets.find((x) => x.category === "save")?.id ?? null;
-  const give = kidBuckets.find((x) => x.category === "give")?.id ?? null;
-
-  await storage.createTransaction({
-    accountId: kidAccount.id,
-    bucketId: spend,
-    amountCents: 1500,
-    memo: "Weekly allowance",
-  });
-
-  await storage.createTransaction({
-    accountId: kidAccount.id,
-    bucketId: save,
-    amountCents: 500,
-    memo: "Saved for a goal",
-  });
-
-  await storage.createTransaction({
-    accountId: kidAccount.id,
-    bucketId: give,
-    amountCents: 200,
-    memo: "Donation",
-  });
-
-  await storage.createTransaction({
-    accountId: kidAccount.id,
-    bucketId: spend,
-    amountCents: -300,
-    memo: "Snack",
-  });
+  // --- LUCY TRANSACTIONS (Assuming mirror or similar structure, spreadsheet link showed Olivia specifically but request says both) ---
+  // If Lucy's data is different on other tabs, I'd need those tabs. Assuming mirror for now as per "mirror the transactions".
+  for (const t of oliviaData) {
+    if (t.spend) await storage.createTransaction({ accountId: lucyAccount.id, bucketId: lucyB.spend, amountCents: t.spend, memo: t.memo });
+    if (t.save) await storage.createTransaction({ accountId: lucyAccount.id, bucketId: lucyB.save, amountCents: t.save, memo: t.memo });
+    if (t.give) await storage.createTransaction({ accountId: lucyAccount.id, bucketId: lucyB.give, amountCents: t.give, memo: t.memo });
+  }
 }
 
 export async function registerRoutes(
