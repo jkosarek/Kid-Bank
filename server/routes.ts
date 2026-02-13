@@ -91,9 +91,30 @@ async function seedIfEmpty() {
     if (t.give) await storage.createTransaction({ accountId: oliviaAccount.id, bucketId: oliviaB.give, amountCents: t.give, memo: t.memo });
   }
 
-  // --- LUCY TRANSACTIONS (Assuming mirror or similar structure, spreadsheet link showed Olivia specifically but request says both) ---
-  // If Lucy's data is different on other tabs, I'd need those tabs. Assuming mirror for now as per "mirror the transactions".
-  for (const t of oliviaData) {
+  // --- LUCY TRANSACTIONS ---
+  const lucyData = [
+    { memo: "Cat Money", spend: 5000 },
+    { memo: "Family Disney Money", spend: 5000 },
+    { memo: "Villian Penny", spend: -100 },
+    { memo: "Lightsaber", spend: -4000 },
+    { memo: "Stich", spend: -2300 },
+    { memo: "Allowance 12/5", spend: 100, save: 400, give: 100 },
+    { memo: "Allowance 12/12", spend: 100, save: 400, give: 100 },
+    { memo: "school ice cream", spend: -100 },
+    { memo: "Allowance 12/21", spend: 300, save: 200, give: 100 },
+    { memo: "Gift Cindy & Papa", spend: 5000 },
+    { memo: "Wicked Costume", spend: -4000 },
+    { memo: "Allowance 12/28", spend: 300, save: 200, give: 100 },
+    { memo: "allowance 1/5", spend: 300, save: 200, give: 100 },
+    { memo: "fish", spend: -2300 },
+    { memo: "Allowance 1/11", spend: 200, save: 300, give: 100 },
+    { memo: "allowance", spend: 200, save: 300, give: 100 },
+    { memo: "allowance", spend: 200, save: 300, give: 100 },
+    { memo: "allowance 1/31", spend: 200, save: 300, give: 100 },
+    { memo: "interest January", save: 300, give: 100 },
+  ];
+
+  for (const t of lucyData) {
     if (t.spend) await storage.createTransaction({ accountId: lucyAccount.id, bucketId: lucyB.spend, amountCents: t.spend, memo: t.memo });
     if (t.save) await storage.createTransaction({ accountId: lucyAccount.id, bucketId: lucyB.save, amountCents: t.save, memo: t.memo });
     if (t.give) await storage.createTransaction({ accountId: lucyAccount.id, bucketId: lucyB.give, amountCents: t.give, memo: t.memo });
