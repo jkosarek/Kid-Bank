@@ -12,6 +12,7 @@ import {
   type CreateBucketRequest,
   type CreateTransactionRequest,
   type CreateUserRequest,
+  type UpdateAccountRequest,
   type MoneySummaryResponse,
   type Transaction,
   type TransactionsListResponse,
