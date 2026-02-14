@@ -29,6 +29,7 @@ export interface IStorage {
   getAccounts(): Promise<AccountsListResponse>;
   getAccount(id: number): Promise<Account | undefined>;
   createAccount(input: CreateAccountRequest): Promise<Account>;
+  updateAccount(id: number, updates: UpdateAccountRequest): Promise<Account | undefined>;
 
   // Buckets
   getBucketsForAccount(accountId: number): Promise<BucketsListResponse>;
@@ -72,6 +73,18 @@ export class DatabaseStorage implements IStorage {
   async createAccount(input: CreateAccountRequest): Promise<Account> {
     const [created] = await db.insert(accounts).values(input).returning();
     return created;
+  }
+
+  async updateAccount(
+    id: number,
+    updates: UpdateAccountRequest
+  ): Promise<Account | undefined> {
+    const [updated] = await db
+      .update(accounts)
+      .set(updates)
+      .where(eq(accounts.id, id))
+      .returning();
+    return updated || undefined;
   }
 
   // Buckets

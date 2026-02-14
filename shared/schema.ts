@@ -6,6 +6,7 @@ import {
   integer,
   serial,
   timestamp,
+  numeric,
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
@@ -15,7 +16,6 @@ import { z } from "zod";
 // TABLES
 // =====================================================
 
-// NOTE: Keep this minimal for MVP. We'll rely on this for both "parent" and "kid" users.
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   displayName: text("display_name").notNull(),
@@ -27,6 +27,8 @@ export const accounts = pgTable("accounts", {
   ownerUserId: varchar("owner_user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
+  // Monthly interest rate as a percentage (e.g., 10 for 10%)
+  interestRate: numeric("interest_rate", { precision: 5, scale: 2 }).notNull().default("10.00"),
 });
 
 export const buckets = pgTable("buckets", {
@@ -131,6 +133,7 @@ export type BucketCategory = "spend" | "save" | "give";
 
 export type CreateUserRequest = InsertUser;
 export type CreateAccountRequest = InsertAccount;
+export type UpdateAccountRequest = Partial<InsertAccount>;
 export type CreateBucketRequest = InsertBucket;
 export type UpdateBucketRequest = Partial<InsertBucket>;
 

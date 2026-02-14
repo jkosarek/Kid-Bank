@@ -81,6 +81,29 @@ export const api = {
         400: errorSchemas.validation,
       },
     },
+    update: {
+      method: "PATCH" as const,
+      path: "/api/accounts/:id" as const,
+      params: idParam,
+      input: insertAccountSchema.partial(),
+      responses: {
+        200: z.custom<typeof accounts.$inferSelect>(),
+        400: errorSchemas.validation,
+        404: errorSchemas.notFound,
+      },
+    },
+    applyInterest: {
+      method: "POST" as const,
+      path: "/api/accounts/:id/apply-interest" as const,
+      params: idParam,
+      responses: {
+        200: z.object({
+          applied: z.boolean(),
+          transactions: z.array(z.custom<typeof transactions.$inferSelect>()),
+        }),
+        404: errorSchemas.notFound,
+      },
+    },
   },
   buckets: {
     listForAccount: {

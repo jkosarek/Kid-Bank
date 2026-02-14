@@ -191,6 +191,81 @@ export async function registerRoutes(
     });
   });
 
+  app.patch(api.accounts.update.path, async (req, res) => {
+    const parsedParams = api.accounts.update.params.safeParse(req.params);
+    if (!parsedParams.success) {
+      return res.status(404).json({ message: "Account not found" });
+    }
+
+    try {
+      const updates = api.accounts.update.input.parse(req.body);
+      const updated = await storage.updateAccount(parsedParams.data.id, updates);
+      if (!updated) {
+        return res.status(404).json({ message: "Account not found" });
+      }
+      return res.json(updated);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json(zodToValidationError(err));
+      }
+      throw err;
+    }
+  });
+
+  app.post(api.accounts.applyInterest.path, async (req, res) => {
+    const parsedParams = api.accounts.applyInterest.params.safeParse(req.params);
+    if (!parsedParams.success) {
+      return res.status(404).json({ message: "Account not found" });
+    }
+
+    const accountId = parsedParams.data.id;
+    const account = await storage.getAccount(accountId);
+    if (!account) {
+      return res.status(404).json({ message: "Account not found" });
+    }
+
+    const [buckets, summary] = await Promise.all([
+      storage.getBucketsForAccount(accountId),
+      storage.getMoneySummary(accountId),
+    ]);
+
+    const interestRate = parseFloat(account.interestRate || "10.0");
+    const multiplier = interestRate / 100;
+
+    const newTransactions: any[] = [];
+
+    // Apply interest to Save and Give categories
+    const saveBucket = buckets.find((b) => b.category === "save");
+    if (saveBucket && summary.saveCents > 0) {
+      const interestCents = Math.round(summary.saveCents * multiplier);
+      if (interestCents > 0) {
+        const t = await storage.createTransaction({
+          accountId,
+          bucketId: saveBucket.id,
+          amountCents: interestCents,
+          memo: `Monthly Interest (${interestRate}%)`,
+        });
+        newTransactions.push(t);
+      }
+    }
+
+    const giveBucket = buckets.find((b) => b.category === "give");
+    if (giveBucket && summary.giveCents > 0) {
+      const interestCents = Math.round(summary.giveCents * multiplier);
+      if (interestCents > 0) {
+        const t = await storage.createTransaction({
+          accountId,
+          bucketId: giveBucket.id,
+          amountCents: interestCents,
+          memo: `Monthly Interest (${interestRate}%)`,
+        });
+        newTransactions.push(t);
+      }
+    }
+
+    return res.json({ applied: newTransactions.length > 0, transactions: newTransactions });
+  });
+
   // Buckets
   app.get(api.buckets.listForAccount.path, async (req, res) => {
     const parsed = api.buckets.listForAccount.params.safeParse(req.params);
