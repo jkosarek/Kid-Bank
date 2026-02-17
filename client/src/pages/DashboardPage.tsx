@@ -269,7 +269,7 @@ export default function DashboardPage() {
               <StatPill
                 label="Spend"
                 value={money(spend)}
-                icon={<ArrowDownCircle className="h-5 w-5 text-rose-500" />}
+                icon={<Sparkles className="h-5 w-5 text-rose-500" />}
                 tone="rose"
                 data-testid="stat-spend"
               />
@@ -295,7 +295,7 @@ export default function DashboardPage() {
                 subtitle="for fun stuff"
                 amountCents={spend}
                 tone="primary"
-                icon={<ArrowDownCircle className="h-6 w-6 text-rose-500" />}
+                icon={<Sparkles className="h-6 w-6 text-rose-500" />}
                 onAdd={() => openAddForCategory("spend")}
                 testId="card-spend"
               />
