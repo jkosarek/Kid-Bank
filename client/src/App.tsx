@@ -8,6 +8,7 @@ import DashboardPage from "@/pages/DashboardPage";
 import TransactionsPage from "@/pages/TransactionsPage";
 import BucketsPage from "@/pages/BucketsPage";
 import AccountsPage from "@/pages/AccountsPage";
+import SettingsPage from "@/pages/SettingsPage";
 
 function Router() {
   return (
@@ -16,6 +17,7 @@ function Router() {
       <Route path="/transactions" component={TransactionsPage} />
       <Route path="/buckets" component={BucketsPage} />
       <Route path="/accounts" component={AccountsPage} />
+      <Route path="/settings" component={SettingsPage} />
       <Route component={NotFound} />
     </Switch>
   );
