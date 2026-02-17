@@ -10,11 +10,11 @@ import { useAccounts } from "@/hooks/use-accounts";
 import { useBucketsForAccount, useCreateBucket, useDeleteBucket, useUpdateBucket } from "@/hooks/use-buckets";
 import type { Bucket, BucketCategory } from "@shared/schema";
 import { cn } from "@/lib/utils";
-import { HeartHandshake, PiggyBank, Plus, Tags, Trash2, Pencil, ArrowUpDown } from "lucide-react";
+import { HeartHandshake, PiggyBank, Plus, Sparkles, Trash2, Pencil, ArrowUpDown } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const categories: Array<{ key: BucketCategory; label: string; icon: React.ReactNode; tint: string }> = [
-  { key: "spend", label: "Spend", icon: <Tags className="h-5 w-5 text-rose-500" />, tint: "from-rose-400/18 via-rose-400/8 to-transparent border-rose-400/25" },
+  { key: "spend", label: "Spend", icon: <Sparkles className="h-5 w-5 text-rose-500" />, tint: "from-rose-400/18 via-rose-400/8 to-transparent border-rose-400/25" },
   { key: "save", label: "Save", icon: <PiggyBank className="h-5 w-5 text-emerald-500" />, tint: "from-emerald-400/18 via-emerald-400/10 to-transparent border-emerald-400/25" },
   { key: "give", label: "Give", icon: <HeartHandshake className="h-5 w-5 text-accent" />, tint: "from-accent/20 via-accent/10 to-transparent border-accent/25" },
 ];
@@ -117,14 +117,14 @@ export default function BucketsPage() {
           <div className="mt-7 h-40 rounded-3xl bg-card/60 backdrop-blur border border-border/70 shadow-[var(--shadow-md)] animate-pulse" />
         ) : accountsQ.error ? (
           <EmptyState
-            icon={<Tags className="h-6 w-6 text-primary" />}
+            icon={<Sparkles className="h-6 w-6 text-primary" />}
             title="Couldn’t load accounts"
             description={(accountsQ.error as Error).message}
             data-testid="buckets-accounts-error"
           />
         ) : accounts.length === 0 ? (
           <EmptyState
-            icon={<Tags className="h-6 w-6 text-primary" />}
+            icon={<Sparkles className="h-6 w-6 text-primary" />}
             title="Create an account first"
             description="Buckets belong to an account."
             action={
@@ -151,7 +151,7 @@ export default function BucketsPage() {
               </div>
             ) : bucketsQ.error ? (
               <EmptyState
-                icon={<Tags className="h-6 w-6 text-primary" />}
+                icon={<Sparkles className="h-6 w-6 text-primary" />}
                 title="Couldn’t load buckets"
                 description={(bucketsQ.error as Error).message}
                 data-testid="buckets-error"
