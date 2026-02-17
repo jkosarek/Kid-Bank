@@ -20,6 +20,7 @@ export default function SettingsPage() {
   
   const [rates, setRates] = useState<Record<number, string>>({});
   const [uploadingId, setUploadingId] = useState<number | null>(null);
+  const [pendingUploadAccountId, setPendingUploadAccountId] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -43,9 +44,10 @@ export default function SettingsPage() {
     window.location.href = href;
   };
 
-  const handleFileUpload = async (accountId: number, e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    const accountId = pendingUploadAccountId;
+    if (!file || !accountId) return;
 
     setUploadingId(accountId);
     try {
@@ -150,17 +152,16 @@ export default function SettingsPage() {
                       Import Data
                     </label>
                     <div className="relative">
-                      <input
-                        type="file"
-                        accept=".xlsx, .xls, .csv"
-                        className="hidden"
-                        ref={fileInputRef}
-                        onChange={(e) => handleFileUpload(account.id, e)}
-                      />
                       <Button
                         variant="outline"
                         className="w-full h-12 rounded-2xl font-bold border-dashed border-2 hover:bg-primary/5 hover:border-primary/40 transition-all group"
-                        onClick={() => fileInputRef.current?.click()}
+                        onClick={() => {
+                          setPendingUploadAccountId(account.id);
+                          if (fileInputRef.current) {
+                            fileInputRef.current.value = "";
+                          }
+                          fileInputRef.current?.click();
+                        }}
                         disabled={uploadingId !== null}
                       >
                         {uploadingId === account.id ? (
@@ -220,6 +221,13 @@ export default function SettingsPage() {
             ))}
           </div>
         )}
+        <input
+          type="file"
+          accept=".xlsx, .xls, .csv"
+          className="hidden"
+          ref={fileInputRef}
+          onChange={handleFileUpload}
+        />
       </div>
     </KidsBankShell>
   );
