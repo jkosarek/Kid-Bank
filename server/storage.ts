@@ -19,7 +19,7 @@ import {
   type UpdateBucketRequest,
   type User,
 } from "@shared/schema";
-import { desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 
 export interface IStorage {
   // Users
@@ -154,7 +154,7 @@ export class DatabaseStorage implements IStorage {
     if (ids.length === 0) return 0;
     const deleted = await db
       .delete(transactions)
-      .where(sql`${transactions.id} = ANY(${ids}) AND ${transactions.accountId} = ${accountId}`)
+      .where(and(inArray(transactions.id, ids), eq(transactions.accountId, accountId)))
       .returning({ id: transactions.id });
     return deleted.length;
   }
