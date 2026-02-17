@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { KidsBankShell } from "@/components/KidsBankShell";
 import { EmptyState } from "@/components/EmptyState";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -9,17 +9,20 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Input } from "@/components/ui/input";
 import { useAccounts } from "@/hooks/use-accounts";
 import { useBucketsForAccount } from "@/hooks/use-buckets";
-import { useCreateTransaction, useDeleteTransaction, useTransactionsForAccount } from "@/hooks/use-transactions";
+import { useBulkDeleteTransactions, useCreateTransaction, useDeleteTransaction, useTransactionsForAccount } from "@/hooks/use-transactions";
 import { cn } from "@/lib/utils";
 import type { BucketCategory, Transaction } from "@shared/schema";
 import {
   ArrowDownCircle,
   ArrowUpCircle,
+  CheckSquare,
   Filter,
   Plus,
   Receipt,
+  Square,
   Trash2,
   WalletCards,
+  X,
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -49,6 +52,10 @@ export default function TransactionsPage() {
 
   const createTx = useCreateTransaction();
   const deleteTx = useDeleteTransaction();
+  const bulkDeleteTx = useBulkDeleteTransactions();
+
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
 
   const [open, setOpen] = useState(false);
   const [isDeposit, setIsDeposit] = useState(true);
@@ -56,6 +63,10 @@ export default function TransactionsPage() {
   const [bucketId, setBucketId] = useState<number | null>(null);
   const [memo, setMemo] = useState("");
   const [amountAbsCents, setAmountAbsCents] = useState(0);
+
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [accountId]);
 
   const [filterCategory, setFilterCategory] = useState<BucketCategory | "all">("all");
   const [filterBucketId, setFilterBucketId] = useState<number | "all">("all");
@@ -89,6 +100,25 @@ export default function TransactionsPage() {
   }, [txQ.data, bucketMap, filterCategory, filterBucketId, search]);
 
   const activeAccount = accounts.find((a) => a.id === accountId) ?? null;
+
+  const toggleSelect = (id: number) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.size === filtered.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(filtered.map(t => t.id)));
+    }
+  };
+
+  const allSelected = filtered.length > 0 && selectedIds.size === filtered.length;
 
   return (
     <KidsBankShell>
@@ -254,86 +284,147 @@ export default function TransactionsPage() {
             data-testid="transactions-empty"
           />
         ) : (
-          <div className="mt-6 space-y-3" data-testid="transactions-list">
-            {filtered.map((t) => {
-              const b = t.bucketId ? bucketMap.get(t.bucketId) : null;
-              const positive = t.amountCents >= 0;
-
-              return (
-                <Card
-                  key={t.id}
-                  className={cn(
-                    "rounded-3xl border-border/70 bg-card/60 backdrop-blur",
-                    "shadow-[var(--shadow-sm)] hover:shadow-[var(--shadow-md)] transition-all duration-300",
-                    "hover:-translate-y-0.5",
-                  )}
-                  data-testid={`tx-card-${t.id}`}
+          <div className="mt-6">
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={toggleSelectAll}
+                  className="flex items-center gap-2 text-sm font-bold text-muted-foreground hover:text-foreground transition-colors"
+                  data-testid="tx-select-all"
                 >
-                  <div className="p-5 md:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div className="flex items-start gap-3 min-w-0">
-                      <div
-                        className={cn(
-                          "h-11 w-11 rounded-2xl border shadow-[var(--shadow-sm)] grid place-items-center flex-none",
-                          positive
-                            ? "bg-gradient-to-br from-emerald-500/18 via-emerald-400/10 to-transparent border-emerald-400/25"
-                            : "bg-gradient-to-br from-rose-500/18 via-rose-400/10 to-transparent border-rose-400/25",
-                        )}
-                      >
-                        {positive ? (
-                          <ArrowUpCircle className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-                        ) : (
-                          <ArrowDownCircle className="h-5 w-5 text-rose-600 dark:text-rose-400" />
-                        )}
-                      </div>
+                  {allSelected ? (
+                    <CheckSquare className="h-5 w-5 text-primary" />
+                  ) : (
+                    <Square className="h-5 w-5" />
+                  )}
+                  {allSelected ? "Deselect all" : "Select all"}
+                </button>
+                {selectedIds.size > 0 && (
+                  <span className="text-xs text-muted-foreground font-bold">
+                    ({selectedIds.size} selected)
+                  </span>
+                )}
+              </div>
 
-                      <div className="min-w-0">
-                        <p className="font-extrabold truncate" data-testid={`tx-memo-${t.id}`}>
-                          {t.memo || "Transaction"}
-                        </p>
-                        <p className="text-xs text-muted-foreground font-bold truncate" data-testid={`tx-meta-${t.id}`}>
-                          {formatWhen(t.createdAt)}{" "}
-                          {b ? (
-                            <>
-                              • <span className="text-foreground font-black">{b.category}</span> /{" "}
-                              <span className="text-foreground font-black">{b.name}</span>
-                            </>
+              {selectedIds.size > 0 && (
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="ghost"
+                    onClick={() => setSelectedIds(new Set())}
+                    className="rounded-2xl font-bold text-sm"
+                    data-testid="tx-clear-selection"
+                  >
+                    <X className="h-4 w-4 mr-1" />
+                    Clear
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    onClick={() => setBulkConfirmOpen(true)}
+                    className="rounded-2xl font-bold text-sm"
+                    data-testid="tx-bulk-delete"
+                  >
+                    <Trash2 className="h-4 w-4 mr-1" />
+                    Delete {selectedIds.size}
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-3" data-testid="transactions-list">
+              {filtered.map((t) => {
+                const b = t.bucketId ? bucketMap.get(t.bucketId) : null;
+                const positive = t.amountCents >= 0;
+                const isSelected = selectedIds.has(t.id);
+
+                return (
+                  <Card
+                    key={t.id}
+                    className={cn(
+                      "rounded-3xl border-border/70 bg-card/60 backdrop-blur",
+                      "shadow-[var(--shadow-sm)] hover:shadow-[var(--shadow-md)] transition-all duration-300",
+                      "hover:-translate-y-0.5",
+                      isSelected && "ring-2 ring-primary/40 border-primary/30",
+                    )}
+                    data-testid={`tx-card-${t.id}`}
+                  >
+                    <div className="p-5 md:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                      <div className="flex items-start gap-3 min-w-0">
+                        <button
+                          onClick={() => toggleSelect(t.id)}
+                          className="flex-none mt-0.5"
+                          data-testid={`tx-checkbox-${t.id}`}
+                        >
+                          {isSelected ? (
+                            <CheckSquare className="h-5 w-5 text-primary" />
                           ) : (
-                            "• No bucket"
+                            <Square className="h-5 w-5 text-muted-foreground hover:text-foreground transition-colors" />
                           )}
-                        </p>
+                        </button>
+
+                        <div
+                          className={cn(
+                            "h-11 w-11 rounded-2xl border shadow-[var(--shadow-sm)] grid place-items-center flex-none",
+                            positive
+                              ? "bg-gradient-to-br from-emerald-500/18 via-emerald-400/10 to-transparent border-emerald-400/25"
+                              : "bg-gradient-to-br from-rose-500/18 via-rose-400/10 to-transparent border-rose-400/25",
+                          )}
+                        >
+                          {positive ? (
+                            <ArrowUpCircle className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                          ) : (
+                            <ArrowDownCircle className="h-5 w-5 text-rose-600 dark:text-rose-400" />
+                          )}
+                        </div>
+
+                        <div className="min-w-0">
+                          <p className="font-extrabold truncate" data-testid={`tx-memo-${t.id}`}>
+                            {t.memo || "Transaction"}
+                          </p>
+                          <p className="text-xs text-muted-foreground font-bold truncate" data-testid={`tx-meta-${t.id}`}>
+                            {formatWhen(t.createdAt)}{" "}
+                            {b ? (
+                              <>
+                                • <span className="text-foreground font-black">{b.category}</span> /{" "}
+                                <span className="text-foreground font-black">{b.name}</span>
+                              </>
+                            ) : (
+                              "• No bucket"
+                            )}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between md:justify-end gap-3">
+                        <div
+                          className={cn(
+                            "text-lg md:text-xl font-black tabular-nums",
+                            positive
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : "text-rose-600 dark:text-rose-400",
+                          )}
+                          data-testid={`tx-amount-${t.id}`}
+                        >
+                          {money(t.amountCents)}
+                        </div>
+
+                        <Button
+                          variant="destructive"
+                          size="icon"
+                          className="rounded-2xl"
+                          onClick={() => {
+                            setPendingDelete(t);
+                            setConfirmOpen(true);
+                          }}
+                          data-testid={`tx-delete-${t.id}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
                       </div>
                     </div>
-
-                    <div className="flex items-center justify-between md:justify-end gap-3">
-                      <div
-                        className={cn(
-                          "text-lg md:text-xl font-black tabular-nums",
-                          positive
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : "text-rose-600 dark:text-rose-400",
-                        )}
-                        data-testid={`tx-amount-${t.id}`}
-                      >
-                        {money(t.amountCents)}
-                      </div>
-
-                      <Button
-                        variant="destructive"
-                        size="icon"
-                        className="rounded-2xl"
-                        onClick={() => {
-                          setPendingDelete(t);
-                          setConfirmOpen(true);
-                        }}
-                        data-testid={`tx-delete-${t.id}`}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                </Card>
-              );
-            })}
+                  </Card>
+                );
+              })}
+            </div>
           </div>
         )}
       </div>
@@ -502,6 +593,28 @@ export default function TransactionsPage() {
         }}
         confirmTestId="tx-delete-confirm"
         cancelTestId="tx-delete-cancel"
+      />
+
+      <ConfirmDialog
+        open={bulkConfirmOpen}
+        onOpenChange={setBulkConfirmOpen}
+        title={`Delete ${selectedIds.size} transactions?`}
+        description="This will permanently remove all selected transactions. This can't be undone."
+        confirmText={`Delete ${selectedIds.size}`}
+        onConfirm={() => {
+          if (!accountId || selectedIds.size === 0) return;
+          bulkDeleteTx.mutate(
+            { ids: Array.from(selectedIds), accountId },
+            {
+              onSuccess: () => {
+                setBulkConfirmOpen(false);
+                setSelectedIds(new Set());
+              },
+            },
+          );
+        }}
+        confirmTestId="tx-bulk-delete-confirm"
+        cancelTestId="tx-bulk-delete-cancel"
       />
     </KidsBankShell>
   );

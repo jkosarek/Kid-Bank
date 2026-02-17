@@ -58,6 +58,26 @@ export function useCreateTransaction() {
   });
 }
 
+export function useBulkDeleteTransactions() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ ids, accountId }: { ids: number[]; accountId: number }) => {
+      const res = await fetch(api.transactions.bulkDelete.path, {
+        method: api.transactions.bulkDelete.method,
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ ids, accountId }),
+      });
+      if (!res.ok) throw new Error("Failed to delete transactions");
+      return res.json() as Promise<{ deleted: number }>;
+    },
+    onSuccess: (_data, vars) => {
+      qc.invalidateQueries({ queryKey: [api.transactions.listForAccount.path, vars.accountId] });
+      qc.invalidateQueries({ queryKey: [api.accounts.getDashboard.path, vars.accountId] });
+    },
+  });
+}
+
 export function useDeleteTransaction() {
   const qc = useQueryClient();
   return useMutation({

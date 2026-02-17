@@ -182,6 +182,18 @@ export const api = {
         404: errorSchemas.notFound,
       },
     },
+    bulkDelete: {
+      method: "POST" as const,
+      path: "/api/transactions/bulk-delete" as const,
+      input: z.object({
+        ids: z.array(z.number().int().positive()),
+        accountId: z.number().int().positive(),
+      }),
+      responses: {
+        200: z.object({ deleted: z.number() }),
+        400: errorSchemas.validation,
+      },
+    },
     bulkUpload: {
       method: "POST" as const,
       path: "/api/accounts/:id/transactions/bulk" as const,

@@ -19,7 +19,7 @@ import {
   type UpdateBucketRequest,
   type User,
 } from "@shared/schema";
-import { desc, eq, sql } from "drizzle-orm";
+import { desc, eq, inArray, sql } from "drizzle-orm";
 
 export interface IStorage {
   // Users
@@ -45,6 +45,7 @@ export interface IStorage {
   ): Promise<TransactionsListResponse>;
   createTransaction(input: CreateTransactionRequest): Promise<Transaction>;
   deleteTransaction(id: number): Promise<boolean>;
+  deleteTransactions(ids: number[], accountId: number): Promise<number>;
 
   // Summary
   getMoneySummary(accountId: number): Promise<MoneySummaryResponse>;
@@ -147,6 +148,15 @@ export class DatabaseStorage implements IStorage {
       .where(eq(transactions.id, id))
       .returning({ id: transactions.id });
     return Boolean(deleted);
+  }
+
+  async deleteTransactions(ids: number[], accountId: number): Promise<number> {
+    if (ids.length === 0) return 0;
+    const deleted = await db
+      .delete(transactions)
+      .where(sql`${transactions.id} = ANY(${ids}) AND ${transactions.accountId} = ${accountId}`)
+      .returning({ id: transactions.id });
+    return deleted.length;
   }
 
   // Summary

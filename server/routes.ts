@@ -373,6 +373,19 @@ export async function registerRoutes(
     }
   });
 
+  app.post(api.transactions.bulkDelete.path, async (req, res) => {
+    try {
+      const { ids, accountId } = api.transactions.bulkDelete.input.parse(req.body);
+      const deleted = await storage.deleteTransactions(ids, accountId);
+      return res.json({ deleted });
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json(zodToValidationError(err));
+      }
+      throw err;
+    }
+  });
+
   app.delete(api.transactions.delete.path, async (req, res) => {
     const parsedParams = api.transactions.delete.params.safeParse(req.params);
     if (!parsedParams.success) {
