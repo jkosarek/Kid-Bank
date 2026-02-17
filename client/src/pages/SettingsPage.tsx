@@ -1,19 +1,26 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { KidsBankShell } from "@/components/KidsBankShell";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useAccounts, useUpdateAccount, useApplyInterest } from "@/hooks/use-accounts";
-import { Settings, Percent, Zap, ListChecks, Wallet, ArrowRight } from "lucide-react";
+import { Settings, Percent, Zap, ListChecks, Wallet, ArrowRight, Upload, FileSpreadsheet, Loader2 } from "lucide-react";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
+import * as XLSX from "xlsx";
+import { api, buildUrl } from "@shared/routes";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient } from "@/lib/queryClient";
 
 export default function SettingsPage() {
   const { data: accounts, isLoading } = useAccounts();
   const updateAccount = useUpdateAccount();
   const applyInterest = useApplyInterest();
+  const { toast } = useToast();
   
   const [rates, setRates] = useState<Record<number, string>>({});
+  const [uploadingId, setUploadingId] = useState<number | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (accounts) {
@@ -33,8 +40,59 @@ export default function SettingsPage() {
 
   const setActiveAndNavigate = (id: number, href: string) => {
     localStorage.setItem("kidsbank.activeAccountId", String(id));
-    // wouter Link is better but we might need to force a refresh if the target page relies on local storage at mount
     window.location.href = href;
+  };
+
+  const handleFileUpload = async (accountId: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingId(accountId);
+    try {
+      const data = await file.arrayBuffer();
+      const workbook = XLSX.read(data);
+      const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+      const json = XLSX.utils.sheet_to_json<any>(worksheet);
+
+      const transactions = json.map(row => {
+        // Handle different possible column names
+        const memo = row.Memo || row.memo || row.Description || row.description || "Spreadsheet upload";
+        const spend = parseFloat(String(row.Spend || row.spend || 0).replace(/[$,]/g, ""));
+        const save = parseFloat(String(row.Save || row.save || 0).replace(/[$,]/g, ""));
+        const give = parseFloat(String(row.Give || row.give || 0).replace(/[$,]/g, ""));
+
+        return { memo, spend, save, give };
+      }).filter(t => t.spend !== 0 || t.save !== 0 || t.give !== 0);
+
+      if (transactions.length === 0) {
+        throw new Error("No transactions found in spreadsheet. Ensure columns are named Memo, Spend, Save, Give.");
+      }
+
+      const res = await fetch(buildUrl(api.transactions.bulkUpload.path, { id: accountId }), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ transactions }),
+      });
+
+      if (!res.ok) throw new Error(await res.text());
+
+      const result = await res.json();
+      toast({
+        title: "Upload successful",
+        description: `Imported ${result.count} entries for ${accounts?.find(a => a.id === accountId)?.name}.`,
+      });
+      queryClient.invalidateQueries({ queryKey: [api.accounts.getDashboard.path, accountId] });
+    } catch (err: any) {
+      toast({
+        variant: "destructive",
+        title: "Upload failed",
+        description: err.message,
+      });
+    } finally {
+      setUploadingId(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
   };
 
   return (
@@ -43,7 +101,7 @@ export default function SettingsPage() {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
             <p className="text-sm text-muted-foreground font-bold">
-              Manage interest rates, buckets, and view transactions.
+              Manage interest rates, buckets, and import transactions.
             </p>
             <h2 className="mt-2 text-3xl md:text-4xl lg:text-5xl leading-[1.05]">
               Settings
@@ -85,6 +143,34 @@ export default function SettingsPage() {
                       <Wallet className="h-5 w-5 text-emerald-500" />
                       Manage Buckets
                     </Button>
+                  </div>
+
+                  <div className="pt-2">
+                    <label className="text-xs font-extrabold text-muted-foreground uppercase tracking-wider block mb-3">
+                      Import Data
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="file"
+                        accept=".xlsx, .xls, .csv"
+                        className="hidden"
+                        ref={fileInputRef}
+                        onChange={(e) => handleFileUpload(account.id, e)}
+                      />
+                      <Button
+                        variant="outline"
+                        className="w-full h-12 rounded-2xl font-bold border-dashed border-2 hover:bg-primary/5 hover:border-primary/40 transition-all group"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={uploadingId !== null}
+                      >
+                        {uploadingId === account.id ? (
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        ) : (
+                          <Upload className="h-4 w-4 mr-2 text-muted-foreground group-hover:text-primary transition-colors" />
+                        )}
+                        Upload Spreadsheet (.xlsx)
+                      </Button>
+                    </div>
                   </div>
 
                   <div>

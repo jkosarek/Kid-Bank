@@ -386,5 +386,49 @@ export async function registerRoutes(
     return res.status(204).send();
   });
 
+  app.post(api.transactions.bulkUpload.path, async (req, res) => {
+    const parsedParams = api.transactions.bulkUpload.params.safeParse(req.params);
+    if (!parsedParams.success) {
+      return res.status(404).json({ message: "Account not found" });
+    }
+
+    const accountId = parsedParams.data.id;
+    const account = await storage.getAccount(accountId);
+    if (!account) {
+      return res.status(404).json({ message: "Account not found" });
+    }
+
+    try {
+      const { transactions: txs } = api.transactions.bulkUpload.input.parse(req.body);
+      const bs = await storage.getBucketsForAccount(accountId);
+      const spendId = bs.find(b => b.category === "spend")?.id ?? null;
+      const saveId = bs.find(b => b.category === "save")?.id ?? null;
+      const giveId = bs.find(b => b.category === "give")?.id ?? null;
+
+      let count = 0;
+      for (const t of txs) {
+        if (t.spend && spendId) {
+          await storage.createTransaction({ accountId, bucketId: spendId, amountCents: Math.round(t.spend * 100), memo: t.memo });
+          count++;
+        }
+        if (t.save && saveId) {
+          await storage.createTransaction({ accountId, bucketId: saveId, amountCents: Math.round(t.save * 100), memo: t.memo });
+          count++;
+        }
+        if (t.give && giveId) {
+          await storage.createTransaction({ accountId, bucketId: giveId, amountCents: Math.round(t.give * 100), memo: t.memo });
+          count++;
+        }
+      }
+
+      return res.json({ count });
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json(zodToValidationError(err));
+      }
+      throw err;
+    }
+  });
+
   return httpServer;
 }

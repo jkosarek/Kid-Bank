@@ -182,6 +182,24 @@ export const api = {
         404: errorSchemas.notFound,
       },
     },
+    bulkUpload: {
+      method: "POST" as const,
+      path: "/api/accounts/:id/transactions/bulk" as const,
+      params: idParam,
+      input: z.object({
+        transactions: z.array(z.object({
+          memo: z.string(),
+          spend: z.number().optional(),
+          save: z.number().optional(),
+          give: z.number().optional(),
+        })),
+      }),
+      responses: {
+        200: z.object({ count: z.number() }),
+        400: errorSchemas.validation,
+        404: errorSchemas.notFound,
+      },
+    },
   },
 };
 
