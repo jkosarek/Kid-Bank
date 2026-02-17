@@ -50,8 +50,6 @@ export function KidsBankShell({ children }: PropsWithChildren) {
 
   const nav = [
     { href: "/", label: "Dashboard", icon: LayoutDashboard },
-    { href: "/transactions", label: "Transactions", icon: ListChecks },
-    { href: "/buckets", label: "Buckets", icon: Wallet },
     { href: "/accounts", label: "Accounts", icon: Landmark },
     { href: "/settings", label: "Settings", icon: Settings },
   ] as const;

@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useAccounts, useUpdateAccount, useApplyInterest } from "@/hooks/use-accounts";
-import { Settings, Percent, Zap } from "lucide-react";
+import { Settings, Percent, Zap, ListChecks, Wallet, ArrowRight } from "lucide-react";
+import { Link } from "wouter";
 import { cn } from "@/lib/utils";
 
 export default function SettingsPage() {
@@ -30,13 +31,19 @@ export default function SettingsPage() {
     updateAccount.mutate({ id, updates: { interestRate: rate } });
   };
 
+  const setActiveAndNavigate = (id: number, href: string) => {
+    localStorage.setItem("kidsbank.activeAccountId", String(id));
+    // wouter Link is better but we might need to force a refresh if the target page relies on local storage at mount
+    window.location.href = href;
+  };
+
   return (
     <KidsBankShell>
       <div className="float-in">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
             <p className="text-sm text-muted-foreground font-bold">
-              Manage interest rates and parent controls.
+              Manage interest rates, buckets, and view transactions.
             </p>
             <h2 className="mt-2 text-3xl md:text-4xl lg:text-5xl leading-[1.05]">
               Settings
@@ -61,6 +68,25 @@ export default function SettingsPage() {
                 </div>
 
                 <div className="space-y-6">
+                  <div className="grid grid-cols-2 gap-3">
+                    <Button
+                      variant="outline"
+                      className="rounded-2xl h-auto py-4 flex-col gap-2 font-bold bg-card/40 border-border/60 hover:bg-card hover:border-border transition-all"
+                      onClick={() => setActiveAndNavigate(account.id, "/transactions")}
+                    >
+                      <ListChecks className="h-5 w-5 text-primary" />
+                      View Transactions
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="rounded-2xl h-auto py-4 flex-col gap-2 font-bold bg-card/40 border-border/60 hover:bg-card hover:border-border transition-all"
+                      onClick={() => setActiveAndNavigate(account.id, "/buckets")}
+                    >
+                      <Wallet className="h-5 w-5 text-emerald-500" />
+                      Manage Buckets
+                    </Button>
+                  </div>
+
                   <div>
                     <label className="text-xs font-extrabold text-muted-foreground uppercase tracking-wider block mb-2">
                       Monthly Interest Rate (%)
